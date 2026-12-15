@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Enums\ApplicationStatus;
 use App\Enums\LessonSlotStatus;
 use App\Enums\ReservationStatus;
+use App\Models\CalendarBlock;
 use App\Models\LessonSlot;
 use App\Models\ReservationRequest;
 use App\Models\StudentProfile;
@@ -40,6 +41,12 @@ class CreateTransferRequest
                 ->lockForUpdate()
                 ->findOrFail($originalReservation->id);
             $requestedSlot = $requestedLessonSlotId === null ? null : LessonSlot::query()->lockForUpdate()->findOrFail($requestedLessonSlotId);
+            foreach (array_unique($requestedLessonSlotIds) as $requestedId) {
+                $candidate = LessonSlot::query()->lockForUpdate()->findOrFail($requestedId);
+                if (CalendarBlock::blocksSlot($candidate)) {
+                    throw ValidationException::withMessages(['requested_lesson_slot_ids' => '選択した振替先の時間は予約不可に設定されています。']);
+                }
+            }
             $this->assertCanRequest($studentProfile, $lockedReservation, $requestedSlot, $reason, $specialHandling);
 
             $submittedAt = CarbonImmutable::now(config('app.timezone'));
@@ -89,6 +96,9 @@ class CreateTransferRequest
         }
 
         if ($requestedSlot !== null) {
+            if (CalendarBlock::blocksSlot($requestedSlot)) {
+                throw ValidationException::withMessages(['requested_lesson_slot_id' => '選択した枠は予約不可に設定されています。']);
+            }
             if ($requestedSlot->id === $originalReservation->lesson_slot_id) {
                 throw ValidationException::withMessages(['requested_lesson_slot_id' => '元の予約とは別の枠を選択してください。']);
             }

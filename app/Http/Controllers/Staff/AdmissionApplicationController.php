@@ -72,8 +72,17 @@ class AdmissionApplicationController extends Controller
                     'notes' => '【管理者による直接登録】本人同意確認済み。'.($attributes['notes'] ?? ''),
                 ]);
 
-                $weeks = $attributes['lesson_type'] === 'regular' && $request->filled('regular_week_pattern')
-                    ? array_map('intval', explode(',', $request->validated('regular_week_pattern'))) : null;
+                $weeks = null;
+                if ($attributes['lesson_type'] === 'regular' && $request->filled('regular_week_pattern')) {
+                    $pattern = $request->validated('regular_week_pattern');
+                    $weeks = str_contains($pattern, ':')
+                        ? array_map(static function (string $entry): array {
+                            [$week, $weekday] = array_map('intval', explode(':', $entry));
+
+                            return ['week' => $week, 'weekday' => $weekday];
+                        }, explode(',', $pattern))
+                        : array_map(static fn (string $week): int => (int) $week, explode(',', $pattern));
+                }
 
                 return $review->handle($application, $request->user(), AdmissionApplicationStatus::Approved, null, regularWeeks: $weeks);
             }, 3);

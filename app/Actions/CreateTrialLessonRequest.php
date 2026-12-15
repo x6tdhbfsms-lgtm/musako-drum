@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Enums\LessonSlotStatus;
 use App\Enums\TrialLessonStatus;
+use App\Models\CalendarBlock;
 use App\Models\LessonSlot;
 use App\Models\TrialLessonRequest;
 use App\Services\LessonSlotCapacityService;
@@ -31,6 +32,9 @@ class CreateTrialLessonRequest
 
         $trialLessonRequest = DB::transaction(function () use ($attributes, $token, $email): TrialLessonRequest {
             $lessonSlot = LessonSlot::query()->lockForUpdate()->findOrFail($attributes['lesson_slot_id']);
+            if (CalendarBlock::blocksSlot($lessonSlot)) {
+                throw ValidationException::withMessages(['lesson_slot_id' => 'この時間は予約不可に設定されています。']);
+            }
             $this->availability->assertAvailable($lessonSlot, 'lesson_slot_id');
 
             if ($lessonSlot->status !== LessonSlotStatus::Open

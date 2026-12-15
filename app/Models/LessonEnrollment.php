@@ -65,6 +65,39 @@ class LessonEnrollment extends Model
         return $this->hasMany(self::class, 'supersedes_lesson_enrollment_id');
     }
 
+    /** @return list<array{week:int,weekday:int}> */
+    public function regularScheduleEntries(): array
+    {
+        $stored = $this->regular_week_numbers;
+        $defaultWeeks = $this->monthly_lesson_limit === 2
+            ? [1, 3]
+            : ($this->monthly_lesson_limit ? range(1, min(4, (int) $this->monthly_lesson_limit)) : []);
+        $entries = [];
+        foreach (($stored ?: $defaultWeeks) as $item) {
+            $week = is_array($item) ? (int) ($item['week'] ?? 0) : (int) $item;
+            $weekday = is_array($item) ? (int) ($item['weekday'] ?? $this->weekday ?? -1) : (int) ($this->weekday ?? -1);
+            if ($week >= 1 && $week <= 5 && $weekday >= 0 && $weekday <= 6) {
+                $entries[] = ['week' => $week, 'weekday' => $weekday];
+            }
+        }
+
+        return $entries;
+    }
+
+    public function regularScheduleLabel(): ?string
+    {
+        $entries = $this->regularScheduleEntries();
+        if ($entries === [] || $this->lesson_type !== LessonType::Regular) {
+            return null;
+        }
+
+        $weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+
+        return collect($entries)->groupBy('weekday')->map(
+            fn ($items, $weekday) => collect($items)->map(fn ($item) => '第'.$item['week'])->implode('・').$weekdays[$weekday].'曜日',
+        )->implode('、');
+    }
+
     public function contractChangeRequests(): HasMany
     {
         return $this->hasMany(ContractChangeRequest::class);

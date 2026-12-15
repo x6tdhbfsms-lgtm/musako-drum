@@ -245,6 +245,38 @@ class AdmissionApplicationFlowTest extends TestCase
         $this->assertDatabaseCount('admission_applications', 1);
     }
 
+    public function test_admin_can_register_four_lessons_with_different_weekdays(): void
+    {
+        $this->travelTo('2026-12-15 10:00:00');
+        $this->seed();
+        $admin = User::factory()->admin()->create();
+        $payload = $this->validPayload(TrialLessonRequest::factory()->create());
+        $payload['course_id'] = Course::where('code', 'INDIVIDUAL-60')->sole()->id;
+        $payload['venue_id'] = Venue::where('code', 'MUSAKO')->sole()->id;
+        unset($payload['login_name'], $payload['address'], $payload['postal_code']);
+        $payload['monthly_lesson_count'] = 4;
+        $payload['regular_week_pattern'] = '1:5,2:1,3:5,4:1';
+        $payload['weekday'] = 5;
+
+        $this->actingAs($admin)
+            ->post(route('staff.admission-applications.store'), $payload)
+            ->assertSessionHasNoErrors();
+
+        $enrollment = AdmissionApplication::sole()->convertedLessonEnrollment;
+        $this->assertSame([
+            ['week' => 1, 'weekday' => 5],
+            ['week' => 2, 'weekday' => 1],
+            ['week' => 3, 'weekday' => 5],
+            ['week' => 4, 'weekday' => 1],
+        ], $enrollment->regular_week_numbers);
+        $this->assertSame('第1・第3金曜日、第2・第4月曜日', $enrollment->regularScheduleLabel());
+        $this->assertSame([1, 11, 15, 25], RegularScheduleOccurrence::query()
+            ->where('lesson_enrollment_id', $enrollment->id)
+            ->whereDate('lesson_entitlement_month', '2027-01-01')
+            ->orderBy('week_number')
+            ->get()->map(fn ($occurrence) => $occurrence->starts_at->day)->all());
+    }
+
     public function test_direct_registration_required_fields_have_japanese_labels(): void
     {
         $this->actingAs(User::factory()->admin()->create())

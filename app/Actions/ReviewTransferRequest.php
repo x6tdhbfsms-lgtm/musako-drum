@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Enums\ApplicationStatus;
 use App\Enums\LessonSlotStatus;
 use App\Enums\ReservationStatus;
+use App\Models\CalendarBlock;
 use App\Models\LessonSlot;
 use App\Models\ReservationRequest;
 use App\Models\StudentProfile;
@@ -78,6 +79,9 @@ class ReviewTransferRequest
 
             if ($requestedSlot !== null && ($requestedSlot->status !== LessonSlotStatus::Open || ! $requestedSlot->starts_at->isFuture() || ! $requestedSlot->booking_audience->acceptsRegular())) {
                 throw ValidationException::withMessages(['transfer_request' => '振替先の枠は現在予約できません。']);
+            }
+            if ($requestedSlot !== null && CalendarBlock::blocksSlot($requestedSlot)) {
+                throw ValidationException::withMessages(['transfer_request' => '振替先の枠は予約不可に設定されています。']);
             }
 
             if (! in_array($cause, ['student', 'teacher', 'emergency'], true)) {

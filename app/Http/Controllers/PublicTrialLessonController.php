@@ -6,6 +6,7 @@ use App\Actions\CreateTrialLessonRequest;
 use App\Enums\LessonSlotAudience;
 use App\Enums\LessonSlotStatus;
 use App\Http\Requests\StoreTrialLessonRequest;
+use App\Models\CalendarBlock;
 use App\Models\LessonSlot;
 use App\Models\TrialLessonRequest;
 use App\Services\LessonSlotCapacityService;
@@ -26,6 +27,7 @@ class PublicTrialLessonController extends Controller
             ->limit(60)
             ->get()
             ->filter(fn (LessonSlot $slot): bool => $capacity->availableForTrialApplication($slot) > 0)
+            ->reject(fn (LessonSlot $slot): bool => CalendarBlock::blocksSlot($slot))
             ->values();
 
         $lessonSlots = $availability->availableSlots($lessonSlots);

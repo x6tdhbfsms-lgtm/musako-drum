@@ -85,6 +85,28 @@ class RegularScheduleManagementTest extends TestCase
         }
     }
 
+    public function test_monthly_schedule_can_assign_a_different_weekday_to_each_week(): void
+    {
+        $teacher = TeacherProfile::factory()->create();
+        $enrollment = $this->regularEnrollment($teacher, 4, [
+            ['week' => 1, 'weekday' => 5],
+            ['week' => 2, 'weekday' => 1],
+            ['week' => 3, 'weekday' => 5],
+            ['week' => 4, 'weekday' => 1],
+        ], ['weekday' => 5]);
+
+        app(RegularScheduleGenerator::class)->generateMonth(CarbonImmutable::parse('2026-10-01'));
+
+        $lessons = RegularScheduleOccurrence::query()
+            ->where('lesson_enrollment_id', $enrollment->id)
+            ->orderBy('week_number')
+            ->get();
+
+        $this->assertSame([2, 12, 16, 26], $lessons->map(fn ($lesson) => $lesson->starts_at->day)->all());
+        $this->assertSame([5, 1, 5, 1], $lessons->map(fn ($lesson) => $lesson->starts_at->dayOfWeek)->all());
+        $this->assertSame('第1・第3金曜日、第2・第4月曜日', $enrollment->regularScheduleLabel());
+    }
+
     public function test_flex_contract_is_not_generated_and_fifth_week_requires_explicit_selection(): void
     {
         $teacher = TeacherProfile::factory()->create();

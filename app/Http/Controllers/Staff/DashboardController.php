@@ -9,6 +9,7 @@ use App\Enums\ReservationStatus;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StaffCalendarRequest;
+use App\Models\CalendarBlock;
 use App\Models\ContractChangeRequest;
 use App\Models\Inquiry;
 use App\Models\LessonSlot;
@@ -86,6 +87,12 @@ class DashboardController extends Controller
             ->get();
         $calendarSlots = $calendarSlots->toBase()->concat($regularBlocks)->sortBy('starts_at')->values();
         $calendarSlotsByDay = $calendarSlots->groupBy(fn ($slot): string => $slot->starts_at->format('Y-m-d'));
+        $calendarBlocksByDay = CalendarBlock::query()
+            ->where('starts_at', '<', $calendarRange->end)
+            ->where('ends_at', '>', $calendarRange->start)
+            ->orderBy('starts_at')
+            ->get()
+            ->groupBy(fn (CalendarBlock $block): string => $block->starts_at->format('Y-m-d'));
         [$openingHour, $closingHour] = $calendarView === 'day'
             ? LessonOperatingHours::hours($calendarRange->focus) : [10, 21];
         $firstTimelineHour = min($openingHour, (int) ($calendarSlots->min(fn ($slot): int => $slot->starts_at->hour) ?? $openingHour));
@@ -162,6 +169,7 @@ class DashboardController extends Controller
             'calendarRange' => $calendarRange,
             'calendarDays' => $calendarRange->days(),
             'calendarSlotsByDay' => $calendarSlotsByDay,
+            'calendarBlocksByDay' => $calendarBlocksByDay,
             'timelineHours' => range($firstTimelineHour, $lastTimelineHour),
             'teachers' => TeacherProfile::query()->orderBy('display_name')->get(),
             'venues' => Venue::query()->orderBy('name')->get(),

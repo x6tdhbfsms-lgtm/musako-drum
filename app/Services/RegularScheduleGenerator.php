@@ -140,11 +140,12 @@ class RegularScheduleGenerator
 
             $selected = collect();
             foreach ($versions as $version) {
-                $dates = $this->weekdayDates($month, (int) $version->weekday);
-                foreach ($this->normalizedWeeks($version, (int) $version->monthly_lesson_limit) as $week) {
+                foreach ($this->normalizedScheduleEntries($version, (int) $version->monthly_lesson_limit) as $entry) {
+                    $week = $entry['week'];
+                    $dates = $this->weekdayDates($month, $entry['weekday']);
                     $date = $dates[$week - 1] ?? null;
                     if ($date !== null && $date->greaterThanOrEqualTo($version->starts_on) && ($version->ends_on === null || $date->lessThanOrEqualTo($version->ends_on))) {
-                        $selected->push(['version' => $version, 'week' => $week, 'date' => $date]);
+                        $selected->push(['version' => $version, 'week' => $week, 'weekday' => $entry['weekday'], 'date' => $date]);
                     }
                 }
             }
@@ -235,14 +236,28 @@ class RegularScheduleGenerator
         }, 3);
     }
 
-    /** @return list<int> */
-    private function normalizedWeeks(LessonEnrollment $enrollment, int $expected): array
+    /** @return list<array{week:int,weekday:int}> */
+    private function normalizedScheduleEntries(LessonEnrollment $enrollment, int $expected): array
     {
-        $weeks = $enrollment->regular_week_numbers ?: ($expected === 2 ? [1, 3] : ($expected > 0 ? range(1, min(4, $expected)) : []));
-        $weeks = array_values(array_unique(array_map('intval', $weeks)));
-        $weeks = array_values(array_filter($weeks, fn (int $week) => $week >= 1 && $week <= 5));
+        $stored = $enrollment->regular_week_numbers;
+        $defaultWeeks = $expected === 2 ? [1, 3] : ($expected > 0 ? range(1, min(4, $expected)) : []);
+        $entries = [];
+        foreach (($stored ?: $defaultWeeks) as $item) {
+            if (is_array($item)) {
+                $week = (int) ($item['week'] ?? 0);
+                $weekday = (int) ($item['weekday'] ?? $enrollment->weekday ?? -1);
+            } else {
+                // Existing records store only week numbers and use one common weekday.
+                $week = (int) $item;
+                $weekday = (int) ($enrollment->weekday ?? -1);
+            }
+            if ($week >= 1 && $week <= 5 && $weekday >= 0 && $weekday <= 6) {
+                $entries[] = ['week' => $week, 'weekday' => $weekday];
+            }
+        }
+        $entries = collect($entries)->unique('week')->take($expected)->values()->all();
 
-        return array_slice($weeks, 0, $expected);
+        return $entries;
     }
 
     /** @return list<CarbonImmutable> */

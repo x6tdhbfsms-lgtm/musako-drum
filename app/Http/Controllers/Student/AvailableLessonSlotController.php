@@ -7,6 +7,7 @@ use App\Enums\LessonSlotStatus;
 use App\Enums\ReservationStatus;
 use App\Enums\TrialLessonStatus;
 use App\Http\Controllers\Controller;
+use App\Models\CalendarBlock;
 use App\Models\LessonSlot;
 use App\Models\User;
 use App\Services\TeacherBookingAvailability;
@@ -45,6 +46,7 @@ class AvailableLessonSlotController extends Controller
             ->get();
 
         $lessonSlots = $availability->availableSlots($lessonSlots);
+        $lessonSlots = $lessonSlots->reject(fn (LessonSlot $slot): bool => CalendarBlock::blocksSlot($slot))->values();
 
         $requestedSlotIds = $user->studentProfile === null
             ? collect()

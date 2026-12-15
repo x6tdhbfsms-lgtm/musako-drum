@@ -33,12 +33,11 @@
         @forelse ($displayEnrollments as $enrollment)
             <article class="min-w-0 rounded-xl bg-white p-4">
                 @php
-                    $weeks = $enrollment->regular_week_numbers ?: ($enrollment->monthly_lesson_limit == 2 ? [1, 3] : ($enrollment->monthly_lesson_limit > 0 ? range(1, min(4, $enrollment->monthly_lesson_limit)) : []));
                     $fixedSchedule = $enrollment->lesson_type === App\Enums\LessonType::Regular && $enrollment->weekday !== null && $enrollment->starts_at_time;
                 @endphp
                 <p class="text-xs text-stone-600">{{ $enrollment->starts_on->isAfter(today()) ? '開始予定：' : '契約期間：' }}{{ $enrollment->starts_on->format('Y年n月j日') }}〜{{ $enrollment->ends_on?->format('Y年n月j日') }}</p>
                 <h3 class="break-words text-lg font-bold">{{ $enrollment->course?->name ?? 'コース確認中' }}</h3>
-                <p class="mt-2 text-lg font-bold text-amber-800">1回 {{ $enrollment->lesson_minutes ?? '未設定' }}分 · 月{{ $enrollment->monthly_lesson_limit ?? '未設定' }}回@if ($fixedSchedule) · 第{{ implode('・第', $weeks) }}{{ ['日','月','火','水','木','金','土'][$enrollment->weekday] }}曜日 {{ substr($enrollment->starts_at_time, 0, 5) }}〜@endif</p>
+                <p class="mt-2 text-lg font-bold text-amber-800">1回 {{ $enrollment->lesson_minutes ?? '未設定' }}分 · 月{{ $enrollment->monthly_lesson_limit ?? '未設定' }}回@if ($fixedSchedule) · {{ $enrollment->regularScheduleLabel() }} {{ substr($enrollment->starts_at_time, 0, 5) }}〜@endif</p>
                 <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
                     <div class="min-w-0"><dt class="text-xs text-stone-500">会場</dt><dd class="mt-1 break-words font-semibold">{{ $enrollment->venue?->name ?? '会場未定' }}</dd></div>
                     <div><dt class="text-xs text-stone-500">レッスン形式</dt><dd class="mt-1 font-semibold">{{ $enrollment->lesson_type?->label() ?? '確認中' }}</dd></div>
@@ -136,7 +135,6 @@
         ['レッスン種別変更', 'レギュラー／フレックス', route('student.contract-change-requests.index', ['type' => 'lesson_type'])],
         ['料金区分変更', '一般／ジュニア', route('student.contract-change-requests.index', ['type' => 'pricing_category'])],
         ['個人情報変更', '氏名・連絡先・住所', route('student.personal-information-change-requests.index')],
-        ['支払い方法変更', '決済情報は保存しません', route('student.payment-method-change-requests.index')],
         ['ご請求', '請求内容・お支払い状況の確認', route('student.invoices.index')],
         ['その他問い合わせ', '教室へのお問い合わせ', route('student.inquiries.index')],
     ];

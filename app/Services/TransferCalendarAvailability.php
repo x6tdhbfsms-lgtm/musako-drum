@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\CalendarBlock;
 use App\Models\LessonSlot;
 use App\Models\ReservationRequest;
 use Illuminate\Support\Collection;
@@ -55,6 +56,11 @@ class TransferCalendarAvailability
                 $candidates->push($slot);
             }
         }
+
+        $blocks = CalendarBlock::query()->where('starts_at', '<', $limit)->where('ends_at', '>', today())->get();
+        $candidates = $candidates->reject(fn (LessonSlot $slot): bool => $blocks->contains(
+            fn (CalendarBlock $block): bool => $block->starts_at->lt($slot->ends_at) && $block->ends_at->gt($slot->starts_at),
+        ));
 
         return $this->availability->availableSlots($candidates, $reservation->id);
     }

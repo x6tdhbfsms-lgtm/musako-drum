@@ -79,6 +79,73 @@ document.querySelectorAll('[data-staff-admission]').forEach((form) => {
     });
 });
 
+const blockModeToggle = document.querySelector('[data-block-mode-toggle]');
+const blockDialog = document.querySelector('[data-calendar-block-dialog]');
+if (blockModeToggle && blockDialog) {
+    const cells = [...document.querySelectorAll('[data-calendar-block-cell]')];
+    const startInput = blockDialog.querySelector('[data-calendar-block-start]');
+    const endInput = blockDialog.querySelector('[data-calendar-block-end]');
+    let selecting = false;
+    let origin = null;
+    let current = null;
+    const clearCells = () => cells.forEach((cell) => cell.classList.remove('bg-rose-200', 'ring-2', 'ring-inset', 'ring-rose-500'));
+    const paint = () => {
+        clearCells();
+        if (!origin || !current) return;
+        const first = Math.min(origin.hour, current.hour);
+        const last = Math.max(origin.hour, current.hour);
+        cells.filter((cell) => cell.dataset.date === origin.date && Number(cell.dataset.hour) >= first && Number(cell.dataset.hour) <= last)
+            .forEach((cell) => cell.classList.add('bg-rose-200', 'ring-2', 'ring-inset', 'ring-rose-500'));
+    };
+    const closeSelectionMode = () => {
+        selecting = false;
+        origin = current = null;
+        clearCells();
+        blockModeToggle.setAttribute('aria-pressed', 'false');
+        blockModeToggle.textContent = 'カレンダーをドラッグして予約不可の時間を選択';
+        document.querySelector('[data-block-mode-help]')?.classList.add('hidden');
+    };
+    blockModeToggle.addEventListener('click', () => {
+        selecting = !selecting;
+        blockModeToggle.setAttribute('aria-pressed', String(selecting));
+        blockModeToggle.textContent = selecting ? '選択モードを終了' : 'カレンダーをドラッグして予約不可の時間を選択';
+        document.querySelector('[data-block-mode-help]')?.classList.toggle('hidden', !selecting);
+        if (!selecting) { origin = current = null; clearCells(); }
+    });
+    document.addEventListener('pointerdown', (event) => {
+        if (!selecting) return;
+        const cell = event.target.closest('[data-calendar-block-cell]');
+        if (!cell || cell.dataset.allowed !== '1') return;
+        event.preventDefault();
+        origin = current = {date: cell.dataset.date, hour: Number(cell.dataset.hour)};
+        paint();
+    });
+    document.addEventListener('pointerover', (event) => {
+        if (!selecting || !origin) return;
+        const cell = event.target.closest('[data-calendar-block-cell]');
+        if (!cell || cell.dataset.allowed !== '1' || cell.dataset.date !== origin.date) return;
+        current = {date: cell.dataset.date, hour: Number(cell.dataset.hour)};
+        paint();
+    });
+    document.addEventListener('click', (event) => {
+        if (!selecting || !event.target.closest('[data-calendar-block-cell]')) return;
+        event.preventDefault();
+        event.stopPropagation();
+    }, true);
+    document.addEventListener('pointerup', () => {
+        if (!selecting || !origin || !current) return;
+        const first = Math.min(origin.hour, current.hour);
+        const last = Math.max(origin.hour, current.hour) + 1;
+        const pad = (hour) => String(hour).padStart(2, '0');
+        startInput.value = `${origin.date}T${pad(first)}:00`;
+        endInput.value = `${origin.date}T${pad(last)}:00`;
+        blockDialog.querySelector('[data-calendar-block-summary]').textContent = `${origin.date} ${pad(first)}:00〜${pad(last)}:00`;
+        blockDialog.showModal();
+    });
+    blockDialog.querySelector('[data-calendar-block-cancel]')?.addEventListener('click', () => blockDialog.close());
+    blockDialog.addEventListener('close', closeSelectionMode);
+}
+
 // Keep the regular lesson selectors compact and consistent with the monthly count.
 document.querySelectorAll('[data-staff-admission]').forEach((form) => {
     const pattern = form.elements.namedItem('regular_week_pattern');
@@ -87,21 +154,36 @@ document.querySelectorAll('[data-staff-admission]').forEach((form) => {
     const type = form.elements.namedItem('lesson_type');
     const weekday = form.elements.namedItem('weekday');
     const time = form.elements.namedItem('starts_at_time');
+    const rows = [...form.querySelectorAll('[data-weekday-schedule-row]')];
+    let previousCount = Number(count.value);
+    if (previousCount === 2 && !pattern.value && rows[1]) rows[1].querySelector('[data-schedule-week]').value = '3';
     const update = () => {
         const regular = type.value === 'regular';
         const n = Number(count.value);
-        [...pattern.options].forEach((option) => {
-            option.hidden = Boolean(option.dataset.count) && Number(option.dataset.count) !== n;
-            option.disabled = option.hidden;
+        if (n !== previousCount) {
+            const defaultWeeks = n === 2 ? [1, 3] : Array.from({length: Math.max(0, Math.min(4, n))}, (_, i) => i + 1);
+            rows.forEach((row, index) => {
+                if (defaultWeeks[index]) row.querySelector('[data-schedule-week]').value = String(defaultWeeks[index]);
+            });
+            previousCount = n;
+        }
+        rows.forEach((row, index) => {
+            row.hidden = index >= Math.max(0, Math.min(4, n));
+            row.querySelectorAll('select').forEach((input) => { input.disabled = !regular || row.hidden; });
         });
-        if (pattern.selectedOptions[0]?.disabled) pattern.value = '';
         [pattern, weekday, time].forEach((input) => { input.disabled = !regular; });
-        const weeks = pattern.value || (n === 2 ? '1,3' : Array.from({length: Math.max(0, Math.min(4, n))}, (_, i) => i + 1).join(','));
-        const label = weeks.split(',').filter(Boolean).map((week) => '第' + week).join('・');
+        const entries = rows.slice(0, Math.max(0, Math.min(4, n))).map((row) => ({
+            week: row.querySelector('[data-schedule-week]').value,
+            weekday: row.querySelector('[data-schedule-weekday]').value,
+            label: row.querySelector('[data-schedule-week]').selectedOptions[0].text + (row.querySelector('[data-schedule-weekday]').value === '' ? '曜日未選択' : row.querySelector('[data-schedule-weekday]').selectedOptions[0].text),
+        }));
+        pattern.value = entries.every((entry) => entry.weekday !== '') ? entries.map((entry) => `${entry.week}:${entry.weekday}`).join(',') : '';
+        weekday.value = entries[0]?.weekday ?? '';
+        const label = entries.map((entry) => entry.label).join('、');
         form.querySelector('[data-schedule-summary]').textContent = regular
-            ? '月' + count.value + '回 · ' + label + ' ' + (weekday.value === '' ? '曜日未選択' : weekday.selectedOptions[0].text) + ' ' + (time.value || '時間未選択')
+            ? '月' + count.value + '回 · ' + label + ' · ' + (time.value || '時間未選択')
             : 'フレックス：予約ごとに日時を調整します。';
     };
-    [pattern, count, type, weekday, time].forEach((input) => input.addEventListener('change', update));
+    [...rows.flatMap((row) => [...row.querySelectorAll('select')]), count, type, time].forEach((input) => input.addEventListener('change', update));
     update();
 });

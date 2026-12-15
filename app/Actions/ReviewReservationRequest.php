@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Enums\LessonSlotStatus;
 use App\Enums\ReservationStatus;
+use App\Models\CalendarBlock;
 use App\Models\LessonSlot;
 use App\Models\ReservationRequest;
 use App\Models\StudentProfile;
@@ -46,6 +47,9 @@ class ReviewReservationRequest
             }
 
             if ($decision === ReservationStatus::Approved) {
+                if (CalendarBlock::blocksSlot($lockedSlot)) {
+                    throw ValidationException::withMessages(['reservation' => 'この時間は予約不可に設定されています。']);
+                }
                 $this->availability->assertAvailable($lockedSlot, 'reservation');
                 if ($lockedSlot->status !== LessonSlotStatus::Open || ! $lockedSlot->starts_at->isFuture()) {
                     throw ValidationException::withMessages(['reservation' => '受付中の未来の枠だけ承認できます。']);

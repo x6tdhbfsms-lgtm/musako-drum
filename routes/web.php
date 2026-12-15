@@ -8,6 +8,7 @@ use App\Http\Controllers\PublicAdmissionApplicationController;
 use App\Http\Controllers\PublicTrialCancellationController;
 use App\Http\Controllers\PublicTrialLessonController;
 use App\Http\Controllers\Staff\AdmissionApplicationController as StaffAdmissionApplicationController;
+use App\Http\Controllers\Staff\CalendarBlockController;
 use App\Http\Controllers\Staff\ContractChangeRequestController as StaffContractChangeRequestController;
 use App\Http\Controllers\Staff\DashboardController as StaffDashboardController;
 use App\Http\Controllers\Staff\InquiryController as StaffInquiryController;
@@ -149,6 +150,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/invoices', [StaffMonthlyInvoiceController::class, 'index'])->name('invoices.index');
         Route::get('/invoices/{invoice}', [StaffMonthlyInvoiceController::class, 'show'])->name('invoices.show');
         Route::middleware('role:admin')->group(function () {
+            Route::post('/calendar-blocks', [CalendarBlockController::class, 'store'])->name('calendar-blocks.store');
             Route::get('/notifications', StaffNotificationController::class)->name('notifications.index');
             Route::post('/invoices/generate', [StaffMonthlyInvoiceController::class, 'generate'])->name('invoices.generate');
             Route::post('/invoices/{invoice}/adjustments', [StaffMonthlyInvoiceController::class, 'addAdjustment'])->name('invoices.adjustments.store');

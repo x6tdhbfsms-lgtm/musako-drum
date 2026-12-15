@@ -47,23 +47,21 @@
                                 @endif
                                 @foreach ($currentEnrollments as $enrollment)
                                     @php
-                                        $weeks = $enrollment->regular_week_numbers ?: ($enrollment->monthly_lesson_limit === 2 ? [1, 3] : ($enrollment->monthly_lesson_limit > 0 ? range(1, min(4, $enrollment->monthly_lesson_limit)) : []));
                                         $schedule = $enrollment->lesson_type === App\Enums\LessonType::Flex
                                             ? 'フレックス'
                                             : ($enrollment->weekday === null
                                                 ? '曜日未設定'
-                                                : ($weeks === [] ? $weekdays[$enrollment->weekday].'曜日（週未設定）' : '第'.implode('・第', $weeks).$weekdays[$enrollment->weekday].'曜日'));
+                                                : ($enrollment->regularScheduleLabel() ?? $weekdays[$enrollment->weekday].'曜日（週未設定）'));
                                     @endphp
                                     <p class="truncate">{{ $schedule }}</p>
                                 @endforeach
                                 @foreach ($futureEnrollments as $enrollment)
                                     @php
-                                        $weeks = $enrollment->regular_week_numbers ?: ($enrollment->monthly_lesson_limit === 2 ? [1, 3] : ($enrollment->monthly_lesson_limit > 0 ? range(1, min(4, $enrollment->monthly_lesson_limit)) : []));
                                         $schedule = $enrollment->lesson_type === App\Enums\LessonType::Flex
                                             ? 'フレックス'
                                             : ($enrollment->weekday === null
                                                 ? '曜日未設定'
-                                                : ($weeks === [] ? $weekdays[$enrollment->weekday].'曜日（週未設定）' : '第'.implode('・第', $weeks).$weekdays[$enrollment->weekday].'曜日'));
+                                                : ($enrollment->regularScheduleLabel() ?? $weekdays[$enrollment->weekday].'曜日（週未設定）'));
                                     @endphp
                                     <p class="truncate text-amber-800">{{ $enrollment->starts_on->format('n月j日開始') }} · {{ $schedule }}</p>
                                 @endforeach

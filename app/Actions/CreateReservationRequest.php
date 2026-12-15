@@ -6,6 +6,7 @@ use App\Enums\EnrollmentStatus;
 use App\Enums\LessonSlotStatus;
 use App\Enums\ReservationStatus;
 use App\Enums\TrialLessonStatus;
+use App\Models\CalendarBlock;
 use App\Models\LessonSlot;
 use App\Models\ReservationRequest;
 use App\Models\StudentProfile;
@@ -30,6 +31,9 @@ class CreateReservationRequest
         $reservationRequest = DB::transaction(function () use ($studentProfile, $lessonSlot, $studentNote): ReservationRequest {
             $lockedStudent = StudentProfile::query()->lockForUpdate()->findOrFail($studentProfile->id);
             $lockedSlot = LessonSlot::query()->lockForUpdate()->findOrFail($lessonSlot->id);
+            if (CalendarBlock::blocksSlot($lockedSlot)) {
+                throw ValidationException::withMessages(['lesson_slot' => 'この時間は予約不可に設定されています。']);
+            }
             $this->availability->assertAvailable($lockedSlot, 'lesson_slot');
 
             if ($lockedSlot->status !== LessonSlotStatus::Open || ! $lockedSlot->starts_at->isFuture()) {

@@ -4,10 +4,12 @@ namespace App\Http\Requests;
 
 use App\Enums\LessonSlotAudience;
 use App\Enums\UserRole;
+use App\Models\CalendarBlock;
 use App\Models\LessonSlot;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class StoreLessonSlotRequest extends FormRequest
 {
@@ -50,5 +52,20 @@ class StoreLessonSlotRequest extends FormRequest
             'ends_at.after' => '終了日時は開始日時より後を指定してください。',
             'capacity.between' => '定員は1人から20人の範囲で指定してください。',
         ];
+    }
+
+    /** @return array<callable(Validator): void> */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            if ($validator->errors()->has('starts_at') || $validator->errors()->has('ends_at')) {
+                return;
+            }
+            $start = $this->date('starts_at');
+            $end = $this->date('ends_at');
+            if (CalendarBlock::query()->where('starts_at', '<', $end)->where('ends_at', '>', $start)->exists()) {
+                $validator->errors()->add('starts_at', 'この時間は予約不可に設定されています。');
+            }
+        }];
     }
 }
