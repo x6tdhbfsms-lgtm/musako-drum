@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Staff;
 
+use App\Enums\AccountStatus;
 use App\Enums\ApplicationStatus;
 use App\Enums\InvoicePaymentStatus;
 use App\Enums\MonthlyInvoiceStatus;
@@ -60,6 +61,10 @@ class DashboardController extends Controller
             ->with(['teacherProfile.user', 'venue', 'course'])
             ->with(['reservationRequests' => function ($query) use ($reservationStatus): void {
                 $query->when($reservationStatus !== null, fn ($reservations) => $reservations->where('status', $reservationStatus))
+                    ->where(function ($reservations): void {
+                        $reservations->whereHas('studentProfile.user', fn ($users) => $users->where('account_status', '!=', AccountStatus::Withdrawn))
+                            ->orWhereHas('lessonSlot', fn ($slots) => $slots->where('starts_at', '<', now()));
+                    })
                     ->with(['studentProfile.user', 'attendanceNotice', 'transferRequests', 'resultingTransferRequest'])
                     ->orderBy('requested_at');
             }])

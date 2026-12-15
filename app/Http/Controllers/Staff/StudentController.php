@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Staff;
 
 use App\Actions\UpdateStaffEnrollment;
 use App\Actions\UpdateStaffStudent;
+use App\Actions\WithdrawStudent;
 use App\Enums\EnrollmentStatus;
 use App\Enums\ReservationStatus;
 use App\Enums\UserRole;
@@ -62,6 +63,14 @@ class StudentController extends Controller
         $update->handle($student, $enrollment, $request->user(), $request->validated());
 
         return redirect()->route('staff.students.show', $student)->with('success', '適用日を指定して契約情報を更新しました。作成済みのレッスン予定と請求は変更していません。必要に応じて予定を確認してください。');
+    }
+
+    public function withdraw(Request $request, StudentProfile $student, WithdrawStudent $withdraw): RedirectResponse
+    {
+        Gate::authorize('update', $student);
+        $withdraw->handle($student, $request->user());
+
+        return redirect()->route('staff.students.show', $student)->with('success', '退会処理を行いました。今後の定期予定を取り消し、過去の予約履歴は保持しています。');
     }
 
     public function updateNextLessonContent(Request $request, StudentProfile $student, ReservationRequest $reservation): RedirectResponse
