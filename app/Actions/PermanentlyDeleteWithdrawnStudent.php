@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Enums\AccountStatus;
+use App\Models\LessonSlot;
 use App\Models\StudentProfile;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,11 @@ class PermanentlyDeleteWithdrawnStudent
             $enrollmentIds = DB::table('lesson_enrollments')->where('student_profile_id', $student->id)->pluck('id');
             $batchIds = DB::table('regular_schedule_batches')->whereIn('lesson_enrollment_id', $enrollmentIds)->pluck('id');
             $occurrenceIds = DB::table('regular_schedule_occurrences')->where('student_profile_id', $student->id)->pluck('id');
+            $studentLessonSlotIds = DB::table('reservation_requests')
+                ->join('lesson_slots', 'lesson_slots.id', '=', 'reservation_requests.lesson_slot_id')
+                ->where('reservation_requests.student_profile_id', $student->id)
+                ->distinct()
+                ->pluck('lesson_slots.id');
 
             DB::table('regular_schedule_audits')
                 ->whereIn('regular_schedule_batch_id', $batchIds)
@@ -54,6 +60,12 @@ class PermanentlyDeleteWithdrawnStudent
             DB::table('monthly_invoices')->whereIn('id', $invoiceIds)->delete();
 
             DB::table('reservation_requests')->where('student_profile_id', $student->id)->delete();
+            LessonSlot::query()
+                ->whereIn('id', $studentLessonSlotIds)
+                ->whereDoesntHave('reservationRequests')
+                ->whereDoesntHave('trialLessonRequests')
+                ->whereDoesntHave('requestedTransferRequests')
+                ->delete();
             DB::table('lesson_enrollments')->where('student_profile_id', $student->id)->delete();
 
             if (DB::getSchemaBuilder()->hasTable('notifications')) {

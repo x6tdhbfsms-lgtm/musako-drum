@@ -103,6 +103,8 @@ class StudentController extends Controller
     public function index(Request $request): View
     {
         Gate::authorize('viewAny', StudentProfile::class);
+        $validated = $request->validate(['q' => ['nullable', 'string', 'max:100']]);
+        $studentSearch = trim($validated['q'] ?? '');
         /** @var User $user */
         $user = $request->user();
         $today = CarbonImmutable::today(config('app.timezone'));
@@ -116,6 +118,9 @@ class StudentController extends Controller
                 $students->whereHas('enrollments', fn ($enrollments) => $enrollments->whereBelongsTo($user->teacherProfile, 'teacherProfile'))
                     ->orWhereHas('reservationRequests.lessonSlot', fn ($slots) => $slots->whereBelongsTo($user->teacherProfile, 'teacherProfile'));
             }))
+            ->when($studentSearch !== '', fn ($query) => $query->whereHas('user', fn ($users) => $users
+                ->where('name', 'like', "%{$studentSearch}%")
+                ->orWhere('login_name', 'like', "%{$studentSearch}%")))
             ->whereHas('user')
             ->orderBy('id')
             ->paginate(30);
@@ -147,7 +152,7 @@ class StudentController extends Controller
             $studentsByCourse[$group]->push($student);
         }
 
-        return view('staff.students.index', compact('students', 'studentsByCourse'));
+        return view('staff.students.index', compact('students', 'studentsByCourse', 'studentSearch'));
     }
 
     public function show(

@@ -8,6 +8,12 @@
     <p class="text-xs font-semibold tracking-widest text-amber-700">STUDENTS</p>
     <h1 class="mt-1 text-2xl font-bold">生徒一覧</h1>
 </div>
+<form method="get" action="{{ route('staff.students.index') }}" class="mt-4 flex flex-col gap-2 rounded-xl border border-stone-200 bg-white p-3 shadow-sm sm:flex-row">
+    <label for="student-search" class="sr-only">生徒名またはログイン名で検索</label>
+    <input id="student-search" name="q" type="search" value="{{ $studentSearch }}" maxlength="100" placeholder="生徒名・ログイン名で検索" class="min-h-11 min-w-0 flex-1 rounded-lg border border-stone-300 px-3 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200">
+    <button type="submit" class="min-h-11 rounded-lg bg-stone-900 px-5 text-sm font-bold text-white hover:bg-stone-700">検索</button>
+    @if ($studentSearch !== '')<a href="{{ route('staff.students.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg border border-stone-300 px-4 text-sm font-semibold text-stone-700 hover:bg-stone-50">解除</a>@endif
+</form>
 @php
     $weekdays = ['日', '月', '火', '水', '木', '金', '土'];
     $accountStatusLabels = ['active' => '在籍', 'suspended' => '休止', 'withdrawn' => '退会'];
@@ -28,7 +34,7 @@
 @endphp
 <div class="mt-4 space-y-5">
     @if ($students->isEmpty())
-        <p class="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-center text-sm text-stone-500">表示できる生徒はいません。</p>
+        <p class="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-center text-sm text-stone-500">{{ $studentSearch !== '' ? '該当する生徒はいません。' : '表示できる生徒はいません。' }}</p>
     @else
         @foreach ($studentsByCourse as $group => $groupStudents)
             @if ($groupStudents->isNotEmpty())
@@ -81,5 +87,5 @@
         @endforeach
     @endif
 </div>
-<div class="mt-4">{{ $students->links() }}</div>
+<div class="mt-4">{{ $students->withQueryString()->links() }}</div>
 @endsection

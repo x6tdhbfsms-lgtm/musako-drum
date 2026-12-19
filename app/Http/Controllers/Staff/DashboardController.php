@@ -7,6 +7,7 @@ use App\Enums\ApplicationStatus;
 use App\Enums\InvoicePaymentStatus;
 use App\Enums\MonthlyInvoiceStatus;
 use App\Enums\ReservationStatus;
+use App\Enums\TrialLessonStatus;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StaffCalendarRequest;
@@ -78,6 +79,20 @@ class DashboardController extends Controller
                 $reservationStatus !== null,
                 fn ($query) => $query->whereHas('reservationRequests', fn ($reservations) => $reservations->where('status', $reservationStatus))
             )
+            ->where(function ($slots): void {
+                $slots->where('starts_at', '<', now())
+                    ->orWhere(function ($futureSlots): void {
+                        $futureSlots->whereDoesntHave('reservationRequests', fn ($reservations) => $reservations
+                            ->whereHas('studentProfile.user', fn ($users) => $users->where('account_status', AccountStatus::Withdrawn)))
+                            ->orWhereHas('reservationRequests', fn ($reservations) => $reservations
+                                ->whereIn('status', [ReservationStatus::Pending, ReservationStatus::Approved])
+                                ->whereHas('studentProfile.user', fn ($users) => $users->where('account_status', '!=', AccountStatus::Withdrawn)))
+                            ->orWhereHas('trialLessonRequests', fn ($trials) => $trials
+                                ->whereIn('status', [TrialLessonStatus::Pending, TrialLessonStatus::Approved]))
+                            ->orWhereHas('requestedTransferRequests', fn ($transfers) => $transfers
+                                ->whereIn('status', [ApplicationStatus::Pending, ApplicationStatus::Approved]));
+                    });
+            })
             ->whereBetween('starts_at', [$calendarRange->start, $calendarRange->end])
             ->orderBy('starts_at')
             ->get();

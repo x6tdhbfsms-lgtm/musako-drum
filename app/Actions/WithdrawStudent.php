@@ -4,7 +4,6 @@ namespace App\Actions;
 
 use App\Enums\AccountStatus;
 use App\Enums\EnrollmentStatus;
-use App\Enums\LessonType;
 use App\Enums\RegularScheduleOccurrenceStatus;
 use App\Enums\ReservationStatus;
 use App\Models\LessonEnrollment;
@@ -53,22 +52,17 @@ class WithdrawStudent
                 $this->changeOccurrenceStatus->handle($occurrence, $actor, $status, '生徒の退会処理');
             }
 
-            $regularEnrollmentIds = $enrollments
-                ->filter(fn (LessonEnrollment $enrollment): bool => $enrollment->lesson_type === LessonType::Regular)
-                ->modelKeys();
-            if ($regularEnrollmentIds !== []) {
-                ReservationRequest::query()
-                    ->whereIn('lesson_enrollment_id', $regularEnrollmentIds)
-                    ->whereIn('status', [ReservationStatus::Pending, ReservationStatus::Approved])
-                    ->whereHas('lessonSlot', fn ($slots) => $slots->where('starts_at', '>=', $now))
-                    ->lockForUpdate()
-                    ->get()
-                    ->each(fn (ReservationRequest $reservation) => $reservation->update([
-                        'status' => ReservationStatus::Cancelled,
-                        'cancelled_at' => $now,
-                        'cancellation_reason' => '生徒の退会処理',
-                    ]));
-            }
+            ReservationRequest::query()
+                ->where('student_profile_id', $student->id)
+                ->whereIn('status', [ReservationStatus::Pending, ReservationStatus::Approved])
+                ->whereHas('lessonSlot', fn ($slots) => $slots->where('starts_at', '>=', $now))
+                ->lockForUpdate()
+                ->get()
+                ->each(fn (ReservationRequest $reservation) => $reservation->update([
+                    'status' => ReservationStatus::Cancelled,
+                    'cancelled_at' => $now,
+                    'cancellation_reason' => '生徒の退会処理',
+                ]));
 
             foreach ($enrollments as $enrollment) {
                 $enrollment->update([
