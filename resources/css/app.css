@@ -11,3 +11,9 @@
 button, a, input, select, textarea {
     -webkit-tap-highlight-color: transparent;
 }
+
+body.calendar-block-dragging {
+    cursor: crosshair;
+    user-select: none;
+    -webkit-user-select: none;
+}

@@ -79,71 +79,117 @@ document.querySelectorAll('[data-staff-admission]').forEach((form) => {
     });
 });
 
-const blockModeToggle = document.querySelector('[data-block-mode-toggle]');
 const blockDialog = document.querySelector('[data-calendar-block-dialog]');
-if (blockModeToggle && blockDialog) {
+if (blockDialog) {
     const cells = [...document.querySelectorAll('[data-calendar-block-cell]')];
     const startInput = blockDialog.querySelector('[data-calendar-block-start]');
     const endInput = blockDialog.querySelector('[data-calendar-block-end]');
-    let selecting = false;
-    let origin = null;
-    let current = null;
+    const selectionError = document.querySelector('[data-calendar-block-selection-error]');
+    let gesture = null;
+    let suppressClick = false;
     const clearCells = () => cells.forEach((cell) => cell.classList.remove('bg-rose-200', 'ring-2', 'ring-inset', 'ring-rose-500'));
-    const paint = () => {
+    const paint = (origin, current) => {
         clearCells();
-        if (!origin || !current) return;
+        if (!origin || !current) {
+            return;
+        }
+
         const first = Math.min(origin.hour, current.hour);
         const last = Math.max(origin.hour, current.hour);
         cells.filter((cell) => cell.dataset.date === origin.date && Number(cell.dataset.hour) >= first && Number(cell.dataset.hour) <= last)
             .forEach((cell) => cell.classList.add('bg-rose-200', 'ring-2', 'ring-inset', 'ring-rose-500'));
     };
-    const closeSelectionMode = () => {
-        selecting = false;
-        origin = current = null;
-        clearCells();
-        blockModeToggle.setAttribute('aria-pressed', 'false');
-        blockModeToggle.textContent = 'カレンダーをドラッグして予約不可の時間を選択';
-        document.querySelector('[data-block-mode-help]')?.classList.add('hidden');
+    const stopGesture = () => {
+        gesture = null;
+        document.body.classList.remove('calendar-block-dragging');
     };
-    blockModeToggle.addEventListener('click', () => {
-        selecting = !selecting;
-        blockModeToggle.setAttribute('aria-pressed', String(selecting));
-        blockModeToggle.textContent = selecting ? '選択モードを終了' : 'カレンダーをドラッグして予約不可の時間を選択';
-        document.querySelector('[data-block-mode-help]')?.classList.toggle('hidden', !selecting);
-        if (!selecting) { origin = current = null; clearCells(); }
-    });
+    const resetSelection = () => {
+        clearCells();
+    };
     document.addEventListener('pointerdown', (event) => {
-        if (!selecting) return;
+        if (event.button !== 0 || gesture) {
+            return;
+        }
+
         const cell = event.target.closest('[data-calendar-block-cell]');
-        if (!cell || cell.dataset.allowed !== '1') return;
-        event.preventDefault();
-        origin = current = {date: cell.dataset.date, hour: Number(cell.dataset.hour)};
-        paint();
+        const createLink = event.target.closest('[data-calendar-create-link]');
+        if (!cell || cell.dataset.allowed !== '1' || (event.target.closest('a, button') && !createLink)) {
+            return;
+        }
+
+        const origin = {date: cell.dataset.date, hour: Number(cell.dataset.hour)};
+        gesture = {origin, current: origin, pointerId: event.pointerId, x: event.clientX, y: event.clientY, moved: false};
+        if (selectionError) {
+            selectionError.hidden = true;
+        }
     });
-    document.addEventListener('pointerover', (event) => {
-        if (!selecting || !origin) return;
-        const cell = event.target.closest('[data-calendar-block-cell]');
-        if (!cell || cell.dataset.allowed !== '1' || cell.dataset.date !== origin.date) return;
-        current = {date: cell.dataset.date, hour: Number(cell.dataset.hour)};
-        paint();
+    document.addEventListener('pointermove', (event) => {
+        if (!gesture || event.pointerId !== gesture.pointerId) {
+            return;
+        }
+
+        const distance = Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y);
+        const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-calendar-block-cell]');
+        if (cell && cell.dataset.allowed === '1' && cell.dataset.date === gesture.origin.date) {
+            gesture.current = {date: cell.dataset.date, hour: Number(cell.dataset.hour)};
+        }
+
+        if (distance > 6 || gesture.current.hour !== gesture.origin.hour) {
+            gesture.moved = true;
+            document.body.classList.add('calendar-block-dragging');
+            event.preventDefault();
+            paint(gesture.origin, gesture.current);
+        }
     });
     document.addEventListener('click', (event) => {
-        if (!selecting || !event.target.closest('[data-calendar-block-cell]')) return;
+        if (!suppressClick) {
+            return;
+        }
+
+        suppressClick = false;
         event.preventDefault();
         event.stopPropagation();
     }, true);
-    document.addEventListener('pointerup', () => {
-        if (!selecting || !origin || !current) return;
-        const first = Math.min(origin.hour, current.hour);
-        const last = Math.max(origin.hour, current.hour) + 1;
+    document.addEventListener('pointerup', (event) => {
+        if (!gesture || event.pointerId !== gesture.pointerId) {
+            return;
+        }
+
+        const selection = gesture;
+        stopGesture();
+        if (!selection.moved) {
+            return;
+        }
+
+        suppressClick = true;
+        window.setTimeout(() => { suppressClick = false; }, 0);
+        const first = Math.min(selection.origin.hour, selection.current.hour);
+        const last = Math.max(selection.origin.hour, selection.current.hour) + 1;
+        const rangeIsAvailable = cells
+            .filter((cell) => cell.dataset.date === selection.origin.date && Number(cell.dataset.hour) >= first && Number(cell.dataset.hour) < last)
+            .every((cell) => cell.dataset.allowed === '1');
+        if (!rangeIsAvailable) {
+            resetSelection();
+            if (selectionError) {
+                selectionError.hidden = false;
+            }
+            return;
+        }
+
         const pad = (hour) => String(hour).padStart(2, '0');
-        startInput.value = `${origin.date}T${pad(first)}:00`;
-        endInput.value = `${origin.date}T${pad(last)}:00`;
-        blockDialog.querySelector('[data-calendar-block-summary]').textContent = `${origin.date} ${pad(first)}:00〜${pad(last)}:00`;
+        startInput.value = `${selection.origin.date}T${pad(first)}:00`;
+        endInput.value = `${selection.origin.date}T${pad(last)}:00`;
+        blockDialog.querySelector('[data-calendar-block-summary]').textContent = `${selection.origin.date} ${pad(first)}:00〜${pad(last)}:00`;
         blockDialog.showModal();
     });
+    document.addEventListener('pointercancel', (event) => {
+        if (gesture && event.pointerId === gesture.pointerId) {
+            stopGesture();
+            resetSelection();
+        }
+    });
     blockDialog.querySelector('[data-calendar-block-cancel]')?.addEventListener('click', () => blockDialog.close());
-    blockDialog.addEventListener('close', closeSelectionMode);
+    blockDialog.addEventListener('close', resetSelection);
 }
 
 // Keep the regular lesson selectors compact and consistent with the monthly count.
