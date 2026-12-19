@@ -133,6 +133,7 @@ Route::middleware('auth')->group(function () {
         Route::patch('/inquiries/{inquiry}', [StaffInquiryController::class, 'update'])->name('inquiries.update');
         Route::resource('students', StaffStudentController::class)->only(['index', 'show', 'edit', 'update']);
         Route::patch('/students/{student}/withdraw', [StaffStudentController::class, 'withdraw'])->middleware('role:admin')->name('students.withdraw');
+        Route::delete('/students/{student}', [StaffStudentController::class, 'destroy'])->middleware('role:admin')->name('students.destroy');
         Route::patch('/students/{student}/reservations/{reservation}/lesson-content', [StaffStudentController::class, 'updateNextLessonContent'])->middleware('role:admin')->name('students.reservations.lesson-content.update');
         Route::get('/students/{student}/enrollments/{enrollment}/edit', [StaffStudentController::class, 'editEnrollment'])->name('students.enrollments.edit');
         Route::patch('/students/{student}/enrollments/{enrollment}', [StaffStudentController::class, 'updateEnrollment'])->name('students.enrollments.update');

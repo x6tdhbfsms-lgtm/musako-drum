@@ -17,6 +17,13 @@
         'electronic_drum' => '電子ドラムコース',
         'studio34' => 'studio34',
         'other' => 'その他・契約情報なし',
+        'withdrawn' => '退会済み',
+    ];
+    $sectionColors = [
+        'electronic_drum' => ['heading' => 'text-sky-800', 'card' => 'border-sky-200 bg-sky-50/60 hover:border-sky-400', 'status' => 'bg-sky-100 text-sky-800'],
+        'studio34' => ['heading' => 'text-amber-800', 'card' => 'border-amber-200 bg-amber-50/60 hover:border-amber-400', 'status' => 'bg-amber-100 text-amber-800'],
+        'other' => ['heading' => 'text-stone-700', 'card' => 'border-stone-200 bg-white hover:border-stone-400', 'status' => 'bg-stone-100 text-stone-600'],
+        'withdrawn' => ['heading' => 'text-red-800', 'card' => 'border-red-200 bg-red-50/70 hover:border-red-400', 'status' => 'bg-red-100 text-red-800'],
     ];
 @endphp
 <div class="mt-4 space-y-5">
@@ -27,8 +34,8 @@
             @if ($groupStudents->isNotEmpty())
             <section aria-labelledby="students-{{ $group }}">
                 <div class="mb-2 flex items-center gap-2">
-                    <h2 id="students-{{ $group }}" class="text-sm font-bold text-stone-800">{{ $sections[$group] }}</h2>
-                    <span class="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-semibold text-stone-600">{{ $groupStudents->count() }}名</span>
+                    <h2 id="students-{{ $group }}" class="text-sm font-bold {{ $sectionColors[$group]['heading'] }}">{{ $sections[$group] }}</h2>
+                    <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold {{ $sectionColors[$group]['status'] }}">{{ $groupStudents->count() }}名</span>
                 </div>
                 <div class="grid gap-2 sm:grid-cols-2">
                     @foreach ($groupStudents as $student)
@@ -36,10 +43,10 @@
                             $currentEnrollments = $student->enrollments->filter(fn ($enrollment) => ! $enrollment->starts_on->isAfter(today(config('app.timezone'))));
                             $futureEnrollments = $student->enrollments->filter(fn ($enrollment) => $enrollment->starts_on->isAfter(today(config('app.timezone'))));
                         @endphp
-                        <a href="{{ route('staff.students.show', $student) }}" class="grid min-w-0 gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2 shadow-sm hover:border-amber-300 sm:grid-cols-[minmax(8rem,0.8fr)_minmax(0,1.4fr)] sm:items-center">
+                        <a href="{{ route('staff.students.show', $student) }}" class="grid min-w-0 gap-2 rounded-xl border px-3 py-2 shadow-sm {{ $sectionColors[$group]['card'] }} sm:grid-cols-[minmax(8rem,0.8fr)_minmax(0,1.4fr)] sm:items-center">
                             <div class="flex min-w-0 items-center justify-between gap-2 sm:block">
                                 <strong class="truncate text-sm">{{ $student->user->name }}</strong>
-                                <span class="shrink-0 rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-semibold text-stone-600">{{ $accountStatusLabels[$student->user->account_status->value] ?? $student->user->account_status->value }}</span>
+                                <span class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold {{ $sectionColors[$group]['status'] }}">{{ $accountStatusLabels[$student->user->account_status->value] ?? $student->user->account_status->value }}</span>
                             </div>
                             <div class="min-w-0 text-xs leading-5 text-stone-700">
                                 @if ($currentEnrollments->isEmpty() && $futureEnrollments->isEmpty())

@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Staff;
 
+use App\Actions\PermanentlyDeleteWithdrawnStudent;
 use App\Actions\UpdateStaffEnrollment;
 use App\Actions\UpdateStaffStudent;
 use App\Actions\WithdrawStudent;
+use App\Enums\AccountStatus;
 use App\Enums\EnrollmentStatus;
 use App\Enums\ReservationStatus;
 use App\Enums\UserRole;
@@ -73,6 +75,15 @@ class StudentController extends Controller
         return redirect()->route('staff.students.show', $student)->with('success', '退会処理を行いました。今後の定期予定を取り消し、過去の予約履歴は保持しています。');
     }
 
+    public function destroy(Request $request, StudentProfile $student, PermanentlyDeleteWithdrawnStudent $delete): RedirectResponse
+    {
+        Gate::authorize('update', $student);
+        $request->validate(['confirmation' => ['required', 'in:完全削除']]);
+        $delete->handle($student);
+
+        return redirect()->route('staff.students.index')->with('success', '退会済み生徒と関連情報を完全に削除しました。');
+    }
+
     public function updateNextLessonContent(Request $request, StudentProfile $student, ReservationRequest $reservation): RedirectResponse
     {
         Gate::authorize('update', $student);
@@ -113,9 +124,16 @@ class StudentController extends Controller
             'electronic_drum' => collect(),
             'studio34' => collect(),
             'other' => collect(),
+            'withdrawn' => collect(),
         ]);
 
         foreach ($students as $student) {
+            if ($student->user->account_status === AccountStatus::Withdrawn) {
+                $studentsByCourse['withdrawn']->push($student);
+
+                continue;
+            }
+
             $enrollments = $student->enrollments;
             $currentEnrollments = $enrollments->filter(fn ($enrollment) => ! $enrollment->starts_on->isAfter($today));
             $classificationEnrollments = $currentEnrollments->isNotEmpty() ? $currentEnrollments : $enrollments;
