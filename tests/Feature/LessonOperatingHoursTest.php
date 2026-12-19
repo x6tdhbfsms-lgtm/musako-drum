@@ -65,4 +65,17 @@ class LessonOperatingHoursTest extends TestCase
         $this->actingAs(TeacherProfile::factory()->create()->user)->get(route('staff.dashboard', ['view' => 'day', 'date' => $date]))
             ->assertOk()->assertViewHas('timelineHours', range($first, $last));
     }
+
+    public function test_week_calendar_marks_open_hours_using_the_full_hour_interval(): void
+    {
+        $this->actingAs(TeacherProfile::factory()->create()->user)
+            ->get(route('staff.dashboard', ['view' => 'week', 'date' => '2026-12-19']))
+            ->assertOk()
+            ->assertSee('data-date="2026-12-19" data-hour="10" data-allowed="1"', false)
+            ->assertSee('data-date="2026-12-20" data-hour="19" data-allowed="1"', false)
+            ->assertSee('data-date="2026-12-21" data-hour="10" data-allowed="0"', false)
+            ->assertSee('data-date="2026-12-21" data-hour="12" data-allowed="1"', false)
+            ->assertSee('data-date="2026-12-21" data-hour="20" data-allowed="1"', false)
+            ->assertSee('data-date="2026-12-20" data-hour="20" data-allowed="0"', false);
+    }
 }
